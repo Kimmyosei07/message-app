@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WhisperLetter — Anonymous Messages</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;1,9..144,400&family=DM+Sans:wght@300;400;500;600&family=Caveat:wght@500;700&family=Dancing+Script:wght@500;700&family=Patrick+Hand&family=Lora:wght@400;500&family=Playfair+Display:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0d0d14;
+  --paper:#faf8f5;
+  --muted:#8a8899;
+  --border:rgba(13,13,20,.1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--paper);color:var(--ink);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden}
+
+/* ── CURSOR ── */
+.cursor{width:12px;height:12px;border-radius:50%;position:fixed;pointer-events:none;z-index:9999;transition:transform .15s,background .3s;mix-blend-mode:difference;background:#fff}
+.cursor-ring{width:36px;height:36px;border-radius:50%;border:1.5px solid rgba(255,255,255,.5);position:fixed;pointer-events:none;z-index:9998;transition:all .08s;mix-blend-mode:difference}
+
+/* ── PARTICLES BG ── */
+#particle-bg{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+
+/* ── LAYOUT ── */
+#app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:2rem 1.2rem 4rem}
+
+/* ── LOGO ── */
+.logo{font-family:'Fraunces',serif;font-style:italic;font-size:1.6rem;font-weight:300;letter-spacing:-.02em;color:var(--ink);margin-bottom:.2rem}
+.logo span{font-weight:700}
+.tagline{font-size:.72rem;color:var(--muted);letter-spacing:.18em;text-transform:uppercase;margin-bottom:2rem}
+
+/* ── STEPS ── */
+.screen{display:none;flex-direction:column;align-items:center;gap:1.2rem;width:100%;max-width:440px;animation:screenIn .5s cubic-bezier(.34,1.4,.64,1) forwards}
+.screen.active{display:flex}
+@keyframes screenIn{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+
+/* ── PROGRESS ── */
+.progress-wrap{display:flex;align-items:center;gap:6px;margin-bottom:.5rem}
+.progress-step{height:4px;border-radius:4px;background:#e2e0dc;transition:all .4s cubic-bezier(.34,1.4,.64,1);position:relative;overflow:hidden}
+.progress-step.done{background:var(--current-color,#ff6b6b)}
+.progress-step.active{background:var(--current-color,#ff6b6b)}
+.progress-step::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.5),transparent);animation:shimmer 1.5s infinite}
+@keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+
+/* ── SECTION TITLE ── */
+.sec-title{font-family:'Fraunces',serif;font-size:1.7rem;font-weight:700;color:var(--ink);text-align:center;line-height:1.2}
+.sec-sub{font-size:.82rem;color:var(--muted);text-align:center;line-height:1.6;max-width:300px}
+
+/* ── EMOTION GRID ── */
+.emo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%}
+.emo-card{border:1.5px solid #e8e6e0;border-radius:20px;padding:1rem .6rem .8rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;background:#fff;transition:all .25s cubic-bezier(.34,1.4,.64,1);position:relative;overflow:hidden}
+.emo-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .3s;border-radius:20px}
+.emo-card:hover{transform:translateY(-6px) scale(1.04)}
+.emo-card:hover::before{opacity:1}
+.emo-card.picked{transform:translateY(-8px) scale(1.06);border-color:var(--ec)}
+.emo-card.picked::before{opacity:1}
+.emo-glyph{font-size:28px;position:relative;z-index:1;transition:transform .3s}
+.emo-card:hover .emo-glyph{transform:scale(1.2) rotate(-5deg)}
+.emo-card.picked .emo-glyph{animation:emoJiggle .4s cubic-bezier(.34,1.8,.64,1)}
+@keyframes emoJiggle{0%{transform:scale(1)}40%{transform:scale(1.35) rotate(8deg)}70%{transform:scale(.9) rotate(-4deg)}100%{transform:scale(1.2) rotate(0deg)}}
+.emo-name{font-size:.65rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;position:relative;z-index:1;transition:color .3s}
+
+/* ── VESSEL GRID ── */
+.vessel-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;width:100%}
+.vessel-card{border:1.5px solid #e8e6e0;border-radius:22px;padding:1.2rem .6rem 1rem;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;background:#fff;transition:all .3s cubic-bezier(.34,1.4,.64,1);position:relative;overflow:hidden}
+.vessel-card:hover{transform:translateY(-8px) scale(1.04);box-shadow:0 20px 40px -10px var(--vc,rgba(0,0,0,.15))}
+.vessel-card.picked{transform:translateY(-10px) scale(1.07);border-color:var(--vc);box-shadow:0 24px 48px -12px var(--vc)}
+.vessel-art{height:80px;display:flex;align-items:center;justify-content:center;position:relative}
+.vessel-name{font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink)}
+.vessel-desc{font-size:.62rem;color:var(--muted);text-align:center;line-height:1.4}
+
+/* ── LETTER CARD ── */
+.letter-paper{width:100%;background:#fff;border-radius:20px;padding:1.6rem;border:1.5px solid #e8e6e0;position:relative;overflow:hidden}
+.letter-paper::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:20px 20px 0 0}
+.anon-badge{display:inline-flex;align-items:center;gap:6px;background:#f4f2ef;border-radius:50px;padding:.3rem .8rem;font-size:.7rem;font-weight:500;color:var(--muted);margin-bottom:1rem}
+.anon-dot{width:6px;height:6px;border-radius:50%;background:#7dcfa0;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+.letter-to{font-family:'Caveat',cursive;font-size:1rem;color:var(--muted);margin-bottom:.8rem}
+#msg-input{width:100%;min-height:120px;border:none;outline:none;resize:none;font-family:'Caveat',cursive;font-size:1.2rem;color:var(--ink);background:transparent;line-height:1.8}
+#msg-input::placeholder{color:#ccc9c0}
+.letter-lines{position:absolute;left:1.6rem;right:1.6rem;pointer-events:none}
+.char-bar{height:3px;border-radius:3px;background:#ede9e3;margin-top:.8rem;overflow:hidden}
+.char-fill{height:100%;border-radius:3px;transition:width .3s}
+
+/* ── BUTTONS ── */
+.btn-primary{width:100%;padding:1rem 1.5rem;border:none;border-radius:16px;font-family:'DM Sans',sans-serif;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .25s cubic-bezier(.34,1.4,.64,1);letter-spacing:.02em;position:relative;overflow:hidden;color:#fff}
+.btn-primary::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,.15);opacity:0;transition:opacity .2s}
+.btn-primary:hover{transform:translateY(-2px) scale(1.02)}
+.btn-primary:hover::after{opacity:1}
+.btn-primary:active{transform:scale(.98)}
+.btn-ghost{background:transparent;border:1.5px solid #e8e6e0;border-radius:14px;padding:.7rem 1.2rem;font-family:'DM Sans',sans-serif;font-size:.8rem;font-weight:500;color:var(--muted);cursor:pointer;transition:all .2s}
+.btn-ghost:hover{background:#f4f2ef;color:var(--ink)}
+.btn-row{display:flex;gap:10px;width:100%}
+
+/* ── SEAL ANIMATION ── */
+@keyframes sealIn{0%{transform:scale(3) rotate(20deg);opacity:0}100%{transform:scale(1) rotate(0deg);opacity:1}}
+@keyframes vesselFloat{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-16px) rotate(2deg)}}
+@keyframes vesselFloatBalloon{0%,100%{transform:translateY(0) rotate(-3deg) scale(1)}50%{transform:translateY(-20px) rotate(3deg) scale(1.03)}}
+@keyframes tapGlow{0%,100%{box-shadow:0 0 0 0 var(--gc,rgba(255,107,107,.4))}50%{box-shadow:0 0 0 16px transparent}}
+@keyframes revealPop{0%{transform:scale(0) rotate(-10deg);opacity:0}60%{transform:scale(1.08) rotate(2deg)}100%{transform:scale(1) rotate(0deg);opacity:1}}
+@keyframes floatUp{from{transform:translateY(0);opacity:1}to{transform:translateY(-120px);opacity:0}}
+@keyframes confetti{from{transform:translateY(0) rotate(0);opacity:1}to{transform:translateY(300px) rotate(720deg);opacity:0}}
+@keyframes ringExpand{from{transform:scale(1);opacity:.8}to{transform:scale(2.5);opacity:0}}
+@keyframes starSpin{from{transform:rotate(0) scale(0)}50%{transform:rotate(180deg) scale(1.2)}to{transform:rotate(360deg) scale(0)}}
+
+.vessel-display{display:flex;flex-direction:column;align-items:center;gap:1.5rem;padding:1.5rem 0;position:relative;min-height:260px}
+.vessel-big{cursor:pointer;position:relative;animation:vesselFloat 3s ease-in-out infinite}
+.vessel-big.balloon-float{animation:vesselFloatBalloon 2.5s ease-in-out infinite}
+.tap-pill{display:inline-flex;align-items:center;gap:8px;padding:.6rem 1.4rem;border-radius:50px;color:#fff;font-size:.8rem;font-weight:600;letter-spacing:.05em;animation:tapGlow 2s ease-in-out infinite;cursor:pointer}
+.tap-ripple{position:absolute;inset:-20px;border-radius:50%;border:2px solid var(--rc,rgba(255,107,107,.4));animation:ringExpand 2s ease-out infinite;pointer-events:none}
+.tap-ripple:nth-child(2){animation-delay:.6s}
+.tap-ripple:nth-child(3){animation-delay:1.2s}
+
+/* ── MESSAGE REVEAL ── */
+.reveal-card{background:#fff;border-radius:24px;padding:2rem 1.6rem;max-width:340px;width:100%;border:1.5px solid #e8e6e0;text-align:center;animation:revealPop .6s cubic-bezier(.34,1.6,.64,1) forwards;position:relative;overflow:hidden}
+.reveal-emo{font-size:3rem;margin-bottom:.5rem;display:block;animation:emoJiggle .5s .3s cubic-bezier(.34,1.8,.64,1) both}
+.reveal-label{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-bottom:1rem}
+.reveal-msg{font-family:'Caveat',cursive;font-size:1.3rem;line-height:1.8;color:var(--ink);margin-bottom:1rem}
+.reveal-footer{font-size:.72rem;color:var(--muted)}
+
+/* ── INBOX VIEW ── */
+.inbox-header{text-align:center;margin-bottom:1rem}
+.inbox-title{font-family:'Fraunces',serif;font-size:1.4rem;font-weight:700}
+.inbox-count{font-size:.75rem;color:var(--muted);margin-top:.2rem}
+.msg-item{background:#fff;border-radius:16px;border:1.5px solid #e8e6e0;padding:1rem 1.2rem;width:100%;cursor:pointer;transition:all .2s;position:relative;overflow:hidden;text-align:left}
+.msg-item:hover{transform:translateX(4px);border-color:#ccc}
+.msg-item-top{display:flex;align-items:center;gap:8px;margin-bottom:.4rem}
+.msg-emo-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.msg-vessel-tag{font-size:.62rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.msg-preview{font-family:'Caveat',cursive;font-size:1rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg-time{font-size:.62rem;color:#ccc}
+.msg-new{position:absolute;top:1rem;right:1rem;width:8px;height:8px;border-radius:50%;background:#ff6b6b;animation:pulse 1.5s ease-in-out infinite}
+.empty-state{text-align:center;padding:3rem 1rem;color:var(--muted)}
+.empty-icon{font-size:3rem;margin-bottom:.8rem;display:block;opacity:.4}
+
+/* ── SHARE CARD ── */
+.share-card{background:var(--ink);color:#fff;border-radius:20px;padding:1.5rem;width:100%;text-align:center}
+.share-title{font-family:'Fraunces',serif;font-size:1.1rem;font-style:italic;margin-bottom:.5rem}
+.share-url{background:rgba(255,255,255,.1);border-radius:10px;padding:.7rem 1rem;font-size:.78rem;font-family:'DM Sans',monospace;color:rgba(255,255,255,.8);word-break:break-all;margin:.8rem 0;cursor:pointer;transition:background .2s}
+.share-url:hover{background:rgba(255,255,255,.18)}
+.share-hint{font-size:.7rem;color:rgba(255,255,255,.5)}
+
+/* ── NAV ── */
+.nav{display:flex;gap:8px;margin-bottom:1.5rem;background:#f4f2ef;border-radius:14px;padding:4px}
+.nav-btn{flex:1;padding:.55rem 1rem;border:none;border-radius:10px;font-family:'DM Sans',sans-serif;font-size:.78rem;font-weight:500;cursor:pointer;transition:all .2s;background:transparent;color:var(--muted)}
+.nav-btn.active{background:#fff;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+
+/* ── MODAL OVERLAY ── */
+.modal-wrap{display:none;position:fixed;inset:0;background:rgba(13,13,20,.6);z-index:100;align-items:center;justify-content:center;padding:1.5rem;backdrop-filter:blur(4px)}
+.modal-wrap.open{display:flex}
+.modal{background:#fff;border-radius:24px;padding:2rem;max-width:360px;width:100%;animation:screenIn .35s cubic-bezier(.34,1.4,.64,1)}
+.modal-close{position:absolute;top:1rem;right:1rem;background:none;border:none;font-size:1.2rem;cursor:pointer;color:var(--muted)}
+
+/* ── MODERN UI LAYER ── */
+:root{--accent:#7c3aed}
+body{background:radial-gradient(60rem 40rem at 8% -10%,#ede9fe,transparent 60%),radial-gradient(50rem 40rem at 100% 0,#fce7f3,transparent 55%),#faf8f5;background-attachment:fixed}
+.cursor,.cursor-ring{display:none}
+#app{padding-top:2rem}.logo{font-size:2rem}
+.nav{position:sticky;top:.8rem;z-index:20;width:100%;max-width:440px;background:rgba(255,255,255,.7);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(13,13,20,.07);border-radius:999px;box-shadow:0 8px 30px -12px rgba(13,13,20,.18)}
+.nav-btn{border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.badge{display:none;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#e11d48;color:#fff;font-size:.65rem;align-items:center;justify-content:center}
+.letter-paper{background:rgba(255,255,255,.88);border-radius:26px;padding:1.8rem;box-shadow:0 20px 50px -28px rgba(76,29,149,.35)}
+.emo-card,.vessel-card,.msg-item,.reveal-card,.modal{box-shadow:0 10px 36px -22px rgba(13,13,20,.25)}
+#msg-input{min-height:180px;overflow:hidden;line-height:1.8;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(1.8em - 1px),rgba(124,58,237,.1) calc(1.8em - 1px),rgba(124,58,237,.1) 1.8em);background-attachment:local}
+.font-row{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;margin-bottom:.4rem;scrollbar-width:none}.font-row::-webkit-scrollbar{display:none}
+.font-chip{flex:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:.4rem .85rem;border:1.5px solid #e8e6e0;border-radius:14px;background:#fff;cursor:pointer;font-size:1.3rem;line-height:1.1;transition:all .2s}
+.font-chip small{font:500 .58rem 'DM Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.font-chip:hover{transform:translateY(-2px)}.font-chip.on{border-color:var(--accent);background:#f5f3ff}
+.word-count{font-size:.7rem;color:var(--muted);text-align:right;margin-top:.4rem}.word-count.warn{color:#e11d48}
+.btn-primary{border-radius:999px}.btn-primary:disabled{opacity:.6;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:1.5rem;transform:translate(-50%,20px);background:var(--ink);color:#fff;padding:.7rem 1.2rem;border-radius:999px;font-size:.8rem;opacity:0;pointer-events:none;transition:all .3s;z-index:200;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.conn{font-size:.68rem;letter-spacing:.06em;color:var(--muted);margin:-1rem 0 1rem}.conn.ok{color:#16a34a}.conn.demo{color:#d97706}
+.acct-card{background:#fff;border:1.5px solid #e8e6e0;border-radius:18px;padding:1rem 1.2rem;font-size:.8rem;text-align:center;display:flex;flex-direction:column;gap:.6rem;align-items:center}.acct-card p{color:var(--muted);line-height:1.6}
+button:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<canvas id="particle-bg"></canvas>
+
+<div id="app">
+  <div class="logo">Whisper<span>Letter</span></div>
+  <div class="tagline">anonymous feelings, beautifully sealed</div>
+
+  <div class="conn" id="conn" role="status">Connecting…</div>
+  <div class="nav" id="main-nav">
+    <button class="nav-btn active" onclick="showTab('compose')">✍️ Write</button>
+    <button class="nav-btn" onclick="showTab('inbox')">📬 Inbox <span class="badge" id="inbox-badge"></span></button>
+    <button class="nav-btn" onclick="showTab('share')">🔗 My Link</button>
+  </div>
+
+  <!-- ═══════ COMPOSE TAB ═══════ -->
+  <div id="tab-compose" style="width:100%;max-width:440px;display:flex;flex-direction:column;align-items:center;gap:1rem">
+
+    <!-- STEP 0: EMOTION -->
+    <div class="screen active" id="s0">
+      <div class="progress-wrap" id="prog0"></div>
+      <div class="sec-title">What are you feeling?</div>
+      <div class="sec-sub">Your emotion shapes the whole experience</div>
+      <div class="emo-grid" id="emo-grid"></div>
+      <button class="btn-primary" id="btn-s0" onclick="toStep(1)" style="opacity:.35;pointer-events:none">Pick an emotion →</button>
+    </div>
+
+    <!-- STEP 1: VESSEL -->
+    <div class="screen" id="s1">
+      <div class="progress-wrap" id="prog1"></div>
+      <div class="sec-title">Seal it in...</div>
+      <div class="sec-sub">Choose how your message travels to them</div>
+      <div class="vessel-grid" id="vessel-grid"></div>
+      <div class="btn-row">
+        <button class="btn-ghost" onclick="toStep(0)">← back</button>
+        <button class="btn-primary" id="btn-s1" onclick="toStep(2)" style="flex:1;opacity:.35;pointer-events:none">Choose vessel →</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: WRITE -->
+    <div class="screen" id="s2">
+      <div class="progress-wrap" id="prog2"></div>
+      <div class="sec-title">Write your letter</div>
+      <div class="sec-sub">Anonymous. Safe. Only they can open it.</div>
+      <div class="letter-paper" id="letter-paper">
+        <div style="position:absolute;top:0;left:0;right:0;height:4px;border-radius:20px 20px 0 0" id="letter-top-bar"></div>
+        <div class="anon-badge"><div class="anon-dot"></div>Sent anonymously</div>
+        <div class="letter-to" id="letter-to">To whoever finds this,</div>
+        <div class="font-row" id="font-row" role="radiogroup" aria-label="Letter font"></div>
+        <textarea id="msg-input" placeholder="Pour it all out... no one knows it's you." rows="7" aria-label="Your letter"></textarea>
+        <div class="char-bar"><div class="char-fill" id="char-fill" style="width:0%"></div></div>
+        <div class="word-count" id="word-count" aria-live="polite">0 / 1000 words</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn-ghost" onclick="toStep(1)">← back</button>
+        <button class="btn-primary" id="btn-seal" onclick="sealLetter()" style="flex:1">Seal & send 💌</button>
+      </div>
+    </div>
+
+    <!-- STEP 3: VESSEL REVEAL STAGE -->
+    <div class="screen" id="s3">
+      <div class="sec-title" id="s3-title">Sealed! ✨</div>
+      <div class="sec-sub" id="s3-sub" style="color:var(--muted)">Tap the vessel to open it</div>
+      <div class="vessel-display" id="vessel-display">
+        <div class="tap-ripple"></div>
+        <div class="tap-ripple"></div>
+        <div class="tap-ripple"></div>
+        <div id="vessel-big-wrap" class="vessel-big" onclick="openVessel()"></div>
+        <div class="tap-pill" id="tap-pill" onclick="openVessel()">👆 tap to reveal</div>
+      </div>
+      <div id="reveal-area" style="display:none;width:100%"></div>
+      <div id="share-after" style="display:none;width:100%"></div>
+      <button id="btn-again" onclick="resetCompose()" style="display:none;border:none;border-radius:14px;padding:.75rem 2rem;font-family:'DM Sans',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;color:#fff;margin-top:.5rem">Write another 🌟</button>
+    </div>
+  </div>
+
+  <!-- ═══════ INBOX TAB ═══════ -->
+  <div id="tab-inbox" style="display:none;width:100%;max-width:440px">
+    <div class="inbox-header">
+      <div class="inbox-title">Your secret inbox</div>
+      <div class="inbox-count" id="inbox-count">0 letters waiting</div>
+    </div>
+    <div id="import-box"></div>
+    <div id="inbox-list"></div>
+  </div>
+
+  <!-- ═══════ SHARE TAB ═══════ -->
+  <div id="tab-share" style="display:none;width:100%;max-width:440px;display:none;flex-direction:column;align-items:center;gap:1rem">
+    <div class="sec-title">Your anonymous link</div>
+    <div class="sec-sub">Share this with anyone. They write, you receive — anonymously.</div>
+    <div class="share-card">
+      <div class="share-title">Send me a WhisperLetter 💌</div>
+      <div class="share-url" id="share-url-display" onclick="copyLink()">Loading your link...</div>
+      <div class="share-hint">tap to copy · share anywhere</div>
+    </div>
+    <button class="btn-primary" onclick="copyLink()" id="copy-btn" style="background:#0d0d14">📋 Copy link</button>
+    <div id="acct" style="width:100%"></div>
+    <div style="font-size:.75rem;color:var(--muted);text-align:center;max-width:280px;line-height:1.7">Anyone who visits your link can write you a letter. Only you see the inbox here. <span id="share-note">All messages are stored in this browser.</span></div>
+  </div>
+</div>
+
+<!-- ═══════ MODAL: OPEN LETTER ═══════ -->
+<div class="modal-wrap" id="letter-modal">
+  <div class="modal" style="position:relative">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<script>
+/* ─── PARTICLE BG ─── */
+const canvas=document.getElementById('particle-bg');
+const ctx=canvas.getContext('2d');
+let W,H,particles=[];
+function resizeCanvas(){W=canvas.width=window.innerWidth;H=canvas.height=window.innerHeight}
+resizeCanvas();window.addEventListener('resize',resizeCanvas);
+function makeParticle(){return{x:Math.random()*W,y:Math.random()*H,r:Math.random()*2+.5,dx:(Math.random()-.5)*.3,dy:-(Math.random()*.4+.1),alpha:Math.random()*.3+.05,color:['#c4b5fd','#ddd6fe','#f5d0fe','#e9d5ff'][Math.floor(Math.random()*6)]}}
+for(let i=0;i<(matchMedia('(prefers-reduced-motion: reduce)').matches?0:28);i++)particles.push(makeParticle());
+function drawParticles(){ctx.clearRect(0,0,W,H);particles.forEach((p,i)=>{ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=p.color;ctx.globalAlpha=p.alpha;ctx.fill();p.x+=p.dx;p.y+=p.dy;if(p.y<-10)particles[i]=makeParticle()});ctx.globalAlpha=1;requestAnimationFrame(drawParticles)}
+drawParticles();
+
+/* ─── STATE ─── */
+const EMOTIONS=[
+  {id:'love',name:'Love',glyph:'🥰',color:'#ff4d8b',bg:'linear-gradient(135deg,#ffe0ee,#ffc2d8)',textColor:'#99003a'},
+  {id:'anger',name:'Rage',glyph:'😤',color:'#ff3b30',bg:'linear-gradient(135deg,#ffe0dd,#ffbfb8)',textColor:'#7a0000'},
+  {id:'fear',name:'Fear',glyph:'😨',color:'#5e5ce6',bg:'linear-gradient(135deg,#e0dfff,#c9c8ff)',textColor:'#1a0066'},
+  {id:'crush',name:'Crush',glyph:'🫀',color:'#ff69b4',bg:'linear-gradient(135deg,#ffe4f3,#ffcce8)',textColor:'#7a0046'},
+  {id:'sad',name:'Sad',glyph:'🥲',color:'#4a90d9',bg:'linear-gradient(135deg,#d6eaff,#b8d9ff)',textColor:'#003d7a'},
+  {id:'joy',name:'Joy',glyph:'😄',color:'#ffc93c',bg:'linear-gradient(135deg,#fff5cc,#ffe9a0)',textColor:'#7a5000'},
+  {id:'miss',name:'Missing',glyph:'🌙',color:'#a78bfa',bg:'linear-gradient(135deg,#ede0ff,#d8c8ff)',textColor:'#3d006b'},
+  {id:'grateful',name:'Grateful',glyph:'🌸',color:'#34d399',bg:'linear-gradient(135deg,#d1fae5,#a7f3d0)',textColor:'#004d30'},
+];
+
+const VESSELS=[
+  {
+    id:'bottle',name:'Glass bottle',desc:'Drift to them',
+    color:'#4db8ff',
+    render:(c)=>`<svg width="90" height="120" viewBox="0 0 90 120">
+      <rect x="30" y="10" width="30" height="8" rx="4" fill="${c}" opacity=".7"/>
+      <rect x="34" y="6" width="22" height="6" rx="3" fill="${c}" opacity=".5"/>
+      <path d="M20 40 Q15 55 15 75 Q15 105 45 110 Q75 105 75 75 Q75 55 70 40 Q60 28 45 28 Q30 28 20 40Z" fill="${c}" opacity=".85"/>
+      <path d="M20 40 Q15 55 15 75 Q15 105 45 110 Q75 105 75 75 Q75 55 70 40 Q60 28 45 28 Q30 28 20 40Z" fill="none" stroke="${c}" stroke-width="1.5" opacity=".5"/>
+      <ellipse cx="33" cy="52" rx="7" ry="14" fill="white" opacity=".2" transform="rotate(-20,33,52)"/>
+      <path d="M25 80 Q35 76 45 80 Q55 84 65 80" fill="none" stroke="white" stroke-width="1.5" opacity=".3"/>
+      <path d="M28 90 Q38 86 45 90 Q52 94 62 90" fill="none" stroke="white" stroke-width="1.5" opacity=".2"/>
+      <rect x="36" y="50" width="18" height="22" rx="3" fill="white" opacity=".35" transform="rotate(-5,45,61)"/>
+    </svg>`
+  },
+  {
+    id:'origami',name:'Origami crane',desc:'Fly with wings',
+    color:'#ff9f43',
+    render:(c)=>`<svg width="100" height="90" viewBox="0 0 100 90">
+      <polygon points="50,10 85,60 50,50 15,60" fill="${c}" opacity=".9"/>
+      <polygon points="50,10 85,60 50,50" fill="${c}" opacity=".7"/>
+      <polygon points="50,50 85,60 70,80 50,65" fill="${c}" opacity=".85"/>
+      <polygon points="50,50 15,60 30,80 50,65" fill="${c}" opacity=".75"/>
+      <polygon points="50,65 70,80 50,85 30,80" fill="${c}" opacity=".6"/>
+      <line x1="50" y1="10" x2="50" y2="50" stroke="white" stroke-width="1" opacity=".4"/>
+      <line x1="15" y1="60" x2="85" y2="60" stroke="white" stroke-width="1" opacity=".3"/>
+      <line x1="50" y1="50" x2="70" y2="80" stroke="white" stroke-width="1" opacity=".3"/>
+      <line x1="50" y1="50" x2="30" y2="80" stroke="white" stroke-width="1" opacity=".3"/>
+    </svg>`
+  },
+  {
+    id:'crystal',name:'Crystal orb',desc:'Glow with magic',
+    color:'#c084fc',
+    render:(c)=>`<svg width="100" height="110" viewBox="0 0 100 110">
+      <ellipse cx="50" cy="56" rx="40" ry="40" fill="${c}" opacity=".8"/>
+      <ellipse cx="50" cy="56" rx="40" ry="40" fill="none" stroke="${c}" stroke-width="2" opacity=".5"/>
+      <ellipse cx="36" cy="40" rx="12" ry="18" fill="white" opacity=".18" transform="rotate(-20,36,40)"/>
+      <circle cx="42" cy="36" r="5" fill="white" opacity=".25"/>
+      <ellipse cx="50" cy="100" rx="22" ry="6" fill="${c}" opacity=".2"/>
+      <polygon points="50,20 56,32 50,28 44,32" fill="white" opacity=".4"/>
+      <polygon points="50,92 56,80 50,84 44,80" fill="white" opacity=".2"/>
+      <line x1="15" y1="56" x2="85" y2="56" stroke="white" stroke-width="1" opacity=".15"/>
+      <circle cx="66" cy="42" r="3" fill="white" opacity=".3"/>
+      <circle cx="62" cy="68" r="2" fill="white" opacity=".2"/>
+    </svg>`
+  },
+  {
+    id:'envelope',name:'Wax envelope',desc:'Old-world secret',
+    color:'#e63946',
+    render:(c)=>`<svg width="100" height="80" viewBox="0 0 100 80">
+      <rect x="5" y="15" width="90" height="60" rx="6" fill="#fff5e0"/>
+      <rect x="5" y="15" width="90" height="60" rx="6" fill="none" stroke="#e8d5b0" stroke-width="1.5"/>
+      <path d="M5 15 L50 48 L95 15" fill="none" stroke="#e8d5b0" stroke-width="1.5"/>
+      <path d="M5 75 L38 46" fill="none" stroke="#e8d5b0" stroke-width="1.5"/>
+      <path d="M95 75 L62 46" fill="none" stroke="#e8d5b0" stroke-width="1.5"/>
+      <circle cx="50" cy="50" r="10" fill="${c}"/>
+      <text x="50" y="54" text-anchor="middle" font-size="10" fill="white" font-family="serif">✦</text>
+    </svg>`
+  },
+  {
+    id:'lantern',name:'Sky lantern',desc:'Rise to the sky',
+    color:'#ffd93d',
+    render:(c)=>`<svg width="80" height="120" viewBox="0 0 80 120">
+      <path d="M40 8 Q65 20 68 50 Q68 80 40 92 Q12 80 12 50 Q12 20 40 8Z" fill="${c}" opacity=".9"/>
+      <path d="M40 8 Q65 20 68 50 Q68 80 40 92 Q12 80 12 50 Q12 20 40 8Z" fill="none" stroke="${darkenHex(c,40)}" stroke-width="1.5"/>
+      <ellipse cx="30" cy="35" rx="8" ry="14" fill="white" opacity=".2" transform="rotate(-15,30,35)"/>
+      <rect x="26" y="92" width="28" height="4" rx="2" fill="${darkenHex(c,40)}" opacity=".6"/>
+      <line x1="30" y1="96" x2="25" y2="115" stroke="${darkenHex(c,40)}" stroke-width="1.2" stroke-dasharray="2 2" opacity=".5"/>
+      <line x1="50" y1="96" x2="55" y2="115" stroke="${darkenHex(c,40)}" stroke-width="1.2" stroke-dasharray="2 2" opacity=".5"/>
+      <ellipse cx="40" cy="50" rx="10" ry="10" fill="${darkenHex(c,20)}" opacity=".5"/>
+      <ellipse cx="40" cy="50" rx="6" ry="6" fill="${darkenHex(c,10)}" opacity=".7"/>
+    </svg>`
+  },
+  {
+    id:'capsule',name:'Time capsule',desc:'Buried in time',
+    color:'#6bcb77',
+    render:(c)=>`<svg width="70" height="120" viewBox="0 0 70 120">
+      <rect x="10" y="25" width="50" height="70" rx="4" fill="${c}" opacity=".85"/>
+      <rect x="10" y="25" width="50" height="70" rx="4" fill="none" stroke="${darkenHex(c,40)}" stroke-width="1.5"/>
+      <ellipse cx="35" cy="25" rx="25" ry="14" fill="${c}" opacity=".9"/>
+      <ellipse cx="35" cy="25" rx="25" ry="14" fill="none" stroke="${darkenHex(c,40)}" stroke-width="1.5"/>
+      <ellipse cx="35" cy="95" rx="25" ry="14" fill="${darkenHex(c,20)}" opacity=".8"/>
+      <ellipse cx="35" cy="95" rx="25" ry="14" fill="none" stroke="${darkenHex(c,40)}" stroke-width="1.5"/>
+      <rect x="18" y="45" width="34" height="30" rx="4" fill="white" opacity=".3"/>
+      <rect x="22" y="50" width="12" height="3" rx="1.5" fill="white" opacity=".6"/>
+      <rect x="22" y="56" width="26" height="3" rx="1.5" fill="white" opacity=".5"/>
+      <rect x="22" y="62" width="20" height="3" rx="1.5" fill="white" opacity=".4"/>
+    </svg>`
+  }
+];
+
+function darkenHex(hex,amt){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return`#${Math.max(0,r-amt).toString(16).padStart(2,'0')}${Math.max(0,g-amt).toString(16).padStart(2,'0')}${Math.max(0,b-amt).toString(16).padStart(2,'0')}`}
+
+let selEmo=null,selVessel=null,currentStep=0,selFont='caveat',cloudReady=false,lastMsg=null,CLOUD=null,INBOX=[];
+const FONTS=[
+  {id:'caveat',name:'Handwritten',css:"'Caveat',cursive",size:1.35},
+  {id:'dancing',name:'Script',css:"'Dancing Script',cursive",size:1.3},
+  {id:'patrick',name:'Casual',css:"'Patrick Hand',cursive",size:1.2},
+  {id:'lora',name:'Serif',css:"'Lora',serif",size:1.05},
+  {id:'playfair',name:'Elegant',css:"'Playfair Display',serif",size:1.05},
+  {id:'dmsans',name:'Clean',css:"'DM Sans',sans-serif",size:1.05}
+];
+const MAX_WORDS=1000;
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function fontCss(id){const f=FONTS.find(x=>x.id===id)||FONTS[0];return `font-family:${f.css};font-size:${f.size}rem`}
+function toast(msg){let t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';t.className='toast';t.setAttribute('role','status');document.body.appendChild(t)}
+  t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),3500)}
+function buildFontRow(){const r=document.getElementById('font-row');r.innerHTML='';
+  FONTS.forEach(f=>{const b=document.createElement('button');b.type='button';b.className='font-chip'+(f.id===selFont?' on':'');
+    b.setAttribute('role','radio');b.setAttribute('aria-checked',f.id===selFont);
+    b.innerHTML=`<span style="font-family:${f.css}">Aa</span><small>${f.name}</small>`;
+    b.onclick=()=>{selFont=f.id;buildFontRow()};r.appendChild(b)});applyFont()}
+function applyFont(){const t=document.getElementById('msg-input'),f=FONTS.find(x=>x.id===selFont);t.style.fontFamily=f.css;t.style.fontSize=f.size+'rem';autoGrow()}
+
+/* ─── UNIQUE USER ID ─── */
+function getUserId(){let id=localStorage.getItem('wl_uid');if(!id){id='wl_'+Math.random().toString(36).slice(2,10);localStorage.setItem('wl_uid',id)}return id}
+let MY_ID=getUserId();
+const LEGACY_ID=MY_ID; // inbox id used before the online backend; its letters stay readable
+
+/* ─── STORAGE HELPERS ─── */
+function saveMessage(targetId,msgObj){
+  const key='wl_msgs_'+targetId;
+  const arr=JSON.parse(localStorage.getItem(key)||'[]');
+  arr.unshift(msgObj);
+  localStorage.setItem(key,JSON.stringify(arr));
+}
+function getMessages(t){return CLOUD&&t===MY_ID?INBOX.concat(JSON.parse(localStorage.getItem('wl_msgs_'+LEGACY_ID)||'[]').map(m=>({...m,_local:true}))):JSON.parse(localStorage.getItem('wl_msgs_'+t)||'[]')}
+function markRead(targetId,idx){
+  if(CLOUD&&targetId===MY_ID&&idx>=INBOX.length){const k='wl_msgs_'+LEGACY_ID,a=JSON.parse(localStorage.getItem(k)||'[]'),j=idx-INBOX.length;if(a[j]){a[j].read=true;localStorage.setItem(k,JSON.stringify(a))}}
+  else if(CLOUD&&targetId===MY_ID){const m=INBOX[idx];if(m&&!m.read){m.read=true;CLOUD.markRead(m._id).catch(console.error)}}
+  else{const arr=getMessages(targetId);if(arr[idx])arr[idx].read=true;localStorage.setItem('wl_msgs_'+targetId,JSON.stringify(arr))}
+  updateBadge();
+}
+async function deliver(target,msg){
+  if(CLOUD){await CLOUD.send(target,{emoId:msg.emoId,vesselId:msg.vesselId,fontId:msg.fontId,text:msg.text,read:false});return}
+  saveMessage(target,msg);
+  if(target!==MY_ID)toast('Demo mode: this letter was saved on this device only');
+}
+function updateBadge(){const n=getMessages(MY_ID).filter(m=>!m.read).length,b=document.getElementById('inbox-badge');b.textContent=n||'';b.style.display=n?'inline-flex':'none'}
+
+/* ─── CHECK URL PARAMS (someone visited your link) ─── */
+function getTargetFromUrl(){
+  const p=new URLSearchParams(window.location.search);
+  return p.get('to');
+}
+const URL_TARGET=getTargetFromUrl();
+
+/* ─── PROGRESS DOTS ─── */
+function renderProgress(stepId,current){
+  const el=document.getElementById(stepId);
+  el.innerHTML='';
+  el.style.setProperty('--current-color',selEmo?EMOTIONS.find(e=>e.id===selEmo).color:'#ff6b6b');
+  for(let i=0;i<3;i++){
+    const d=document.createElement('div');
+    d.className='progress-step'+(i<current?' done':i===current?' active':'');
+    d.style.width=i===current?'40px':'20px';
+    el.appendChild(d);
+  }
+}
+
+/* ─── BUILD EMOTION GRID ─── */
+function buildEmos(){
+  const g=document.getElementById('emo-grid');g.innerHTML='';
+  EMOTIONS.forEach(e=>{
+    const c=document.createElement('button');
+    c.className='emo-card'+(selEmo===e.id?' picked':'');
+    c.id='ec-'+e.id;
+    c.style.setProperty('--ec',e.color);
+    c.innerHTML=`<div class="emo-glyph">${e.glyph}</div><div class="emo-name" style="color:${e.color}">${e.name}</div>`;
+    if(selEmo===e.id)c.style.background=e.bg.replace('linear-gradient','linear-gradient');
+    c.onclick=()=>pickEmo(e.id);
+    g.appendChild(c);
+  });
+  renderProgress('prog0',0);
+}
+
+function pickEmo(id){
+  selEmo=id;
+  const emo=EMOTIONS.find(e=>e.id===id);
+  document.querySelectorAll('.emo-card').forEach(c=>{
+    const eid=c.id.replace('ec-','');
+    const e2=EMOTIONS.find(e=>e.id===eid);
+    c.classList.toggle('picked',eid===id);
+    c.style.background=eid===id?e2.bg:'#fff';
+  });
+  const btn=document.getElementById('btn-s0');
+  btn.style.background=emo.color;btn.style.opacity='1';btn.style.pointerEvents='auto';
+  spawnBurst(emo.color,8);
+}
+
+/* ─── BUILD VESSEL GRID ─── */
+function buildVessels(){
+  const g=document.getElementById('vessel-grid');g.innerHTML='';
+  VESSELS.forEach(v=>{
+    const c=document.createElement('button');
+    c.className='vessel-card'+(selVessel===v.id?' picked':'');
+    c.id='vc-'+v.id;
+    c.style.setProperty('--vc',v.color+'88');
+    c.innerHTML=`<div class="vessel-art">${v.render(v.color)}</div><div class="vessel-name">${v.name}</div><div class="vessel-desc">${v.desc}</div>`;
+    c.onclick=()=>pickVessel(v.id);
+    g.appendChild(c);
+  });
+  const emo=EMOTIONS.find(e=>e.id===selEmo)||EMOTIONS[0];
+  document.getElementById('btn-s1').style.background=emo.color;
+  renderProgress('prog1',1);
+}
+
+function pickVessel(id){
+  selVessel=id;
+  document.querySelectorAll('.vessel-card').forEach(c=>c.classList.toggle('picked',c.id==='vc-'+id));
+  const btn=document.getElementById('btn-s1');btn.style.opacity='1';btn.style.pointerEvents='auto';
+  spawnBurst(VESSELS.find(v=>v.id===id).color,6);
+}
+
+/* ─── STYLE LETTER CARD ─── */
+function styleLetterCard(){
+  const emo=EMOTIONS.find(e=>e.id===selEmo)||EMOTIONS[0];
+  const paper=document.getElementById('letter-paper');
+  paper.style.borderColor=emo.color+'55';
+  document.getElementById('letter-top-bar').style.background=emo.bg;
+  const fill=document.getElementById('char-fill');fill.style.background=emo.color;
+  document.getElementById('btn-seal').style.background=emo.color;
+  renderProgress('prog2',2);buildFontRow();
+}
+
+/* ─── STEP NAVIGATION ─── */
+function toStep(n){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('s'+n).classList.add('active');
+  currentStep=n;
+  if(n===1)buildVessels();
+  if(n===2)styleLetterCard();
+}
+
+/* ─── SEAL THE LETTER ─── */
+async function sealLetter(){
+  const input=document.getElementById('msg-input'),text=input.value.trim();
+  if(!text){input.style.borderBottom='2px solid #ff3b30';input.focus();setTimeout(()=>input.style.borderBottom='',2000);return}
+  if(!cloudReady){toast('Still connecting… give it a moment');return}
+  const emo=EMOTIONS.find(e=>e.id===selEmo)||EMOTIONS[0];
+  const vessel=VESSELS.find(v=>v.id===selVessel)||VESSELS[0];
+  const msg={id:Date.now(),emoId:selEmo,vesselId:selVessel,fontId:selFont,text,ts:Date.now(),read:false};
+  const btn=document.getElementById('btn-seal');btn.disabled=true;setTimeout(()=>btn.disabled=false,1500);
+  const t0=performance.now(),p=deliver(URL_TARGET||MY_ID,msg);
+  lastMsg=msg;toStep(3);buildBigVessel(emo,vessel);spawnConfettiBurst();trackDelivery(p,t0);
+}
+function trackDelivery(p,t0){
+  const sub=document.getElementById('s3-sub');sub.textContent='Delivering…';
+  const slow=setTimeout(()=>sub.textContent='Still delivering — keep this page open',8000);
+  p.then(()=>{clearTimeout(slow);console.log('[WL] delivered in',Math.round(performance.now()-t0),'ms');sub.textContent='Delivered ✓ Tap to open your message'})
+   .catch(e=>{clearTimeout(slow);console.error(e);sub.textContent='Not delivered — check your connection and write it again';toast('Could not deliver your letter')});
+}
+
+/* ─── BIG VESSEL STAGE ─── */
+function buildBigVessel(emo,vessel){
+  const wrap=document.getElementById('vessel-big-wrap');
+  wrap.innerHTML=`<div style="transform:scale(2.4);transform-origin:center;animation:sealIn .7s cubic-bezier(.34,1.6,.64,1) forwards">${vessel.render(vessel.color)}</div>`;
+  if(vessel.id==='lantern'||vessel.id==='balloon')wrap.className='vessel-big balloon-float';
+  const pill=document.getElementById('tap-pill');
+  pill.style.background=emo.color;
+  pill.style.setProperty('--gc',emo.color+'66');
+  document.querySelectorAll('.tap-ripple').forEach(r=>r.style.setProperty('--rc',emo.color+'55'));
+  document.getElementById('s3-title').textContent='Sealed! '+emo.glyph;
+  document.getElementById('s3-sub').textContent='Tap to open your message';
+}
+
+/* ─── OPEN VESSEL ─── */
+function openVessel(){
+  const msg=lastMsg;
+  if(!msg)return;
+  const emo=EMOTIONS.find(e=>e.id===msg.emoId)||EMOTIONS[0];
+  const vessel=VESSELS.find(v=>v.id===msg.vesselId)||VESSELS[0];
+
+  document.getElementById('vessel-big-wrap').style.animation='popOpen .5s cubic-bezier(.34,1.6,.64,1) forwards';
+  document.getElementById('vessel-big-wrap').style.pointerEvents='none';
+  document.getElementById('tap-pill').style.display='none';
+  document.querySelectorAll('.tap-ripple').forEach(r=>r.style.display='none');
+
+  setTimeout(()=>{
+    document.getElementById('vessel-display').style.display='none';
+    const ra=document.getElementById('reveal-area');
+    ra.style.display='block';
+    ra.innerHTML=`<div class="reveal-card" style="border-color:${emo.color}44">
+      <div style="position:absolute;top:0;left:0;right:0;height:4px;border-radius:24px 24px 0 0;background:${emo.color}"></div>
+      <span class="reveal-emo">${emo.glyph}</span>
+      <div class="reveal-label" style="color:${emo.color}">${emo.name}</div>
+      <div class="reveal-msg" style="${fontCss(msg.fontId)}">${esc(msg.text).replace(/\n/g,'<br>')}</div>
+      <div class="reveal-footer">delivered via ${vessel.name} · anonymous ✦</div>
+    </div>`;
+    spawnStarBurst(emo.color,16);
+
+    const sa=document.getElementById('share-after');
+    sa.style.display='block';
+    sa.innerHTML=`${URL_TARGET&&URL_TARGET!==MY_ID?`<a href="${location.pathname}" class="btn-ghost" style="display:block;text-align:center;text-decoration:none">Get your own anonymous link →</a>`:'<div style="font-size:.75rem;color:var(--muted);text-align:center;margin-top:.5rem">Sent to your own inbox (test) · share your link from the 🔗 tab</div>'}`;
+
+    document.getElementById('btn-again').style.display='block';
+    document.getElementById('btn-again').style.background=emo.color;
+  },500);
+}
+
+/* ─── RESET COMPOSE ─── */
+function resetCompose(){
+  selEmo=null;selVessel=null;
+  document.getElementById('msg-input').value='';updateCount();
+  document.getElementById('reveal-area').style.display='none';
+  document.getElementById('share-after').style.display='none';
+  document.getElementById('btn-again').style.display='none';
+  document.getElementById('vessel-display').style.display='flex';
+  document.getElementById('vessel-big-wrap').style.display='block';
+  document.getElementById('vessel-big-wrap').style.pointerEvents='auto';
+  document.getElementById('tap-pill').style.display='inline-flex';
+  document.querySelectorAll('.tap-ripple').forEach(r=>r.style.display='block');
+  buildEmos();toStep(0);
+}
+
+/* ─── INBOX ─── */
+function renderImport(){const b=document.getElementById('import-box'),n=CLOUD?JSON.parse(localStorage.getItem('wl_msgs_'+LEGACY_ID)||'[]').length:0;
+  if(!CLOUD){b.innerHTML='';return}
+  let h='';
+  if(n)h+='<div class="acct-card" style="margin-bottom:1rem"><b>'+n+' older letter'+(n>1?'s':'')+' saved only on this device</b><p>Import them to your account so they show on every device.</p><button class="btn-ghost" id="imp-btn">Import to my account</button></div>';
+  h+='<details class="acct-card" style="margin-bottom:1rem;align-items:stretch"><summary style="cursor:pointer">Import letters from a backup</summary><p>Paste the backup text copied from your old page, then tap Import. Import each backup once only, or letters will be duplicated.</p><textarea id="bk-text" rows="4" style="width:100%;border:1.5px solid #e8e6e0;border-radius:12px;padding:.6rem;font:inherit;font-size:.75rem"></textarea><button class="btn-ghost" id="bk-btn">Import backup</button></details>';
+  b.innerHTML=h;
+  if(n)document.getElementById('imp-btn').onclick=importLegacy;
+  document.getElementById('bk-btn').onclick=importBackup}
+async function importBackup(){
+  let data;try{data=JSON.parse(document.getElementById('bk-text').value.trim())}catch(e){toast('That does not look like a valid backup');return}
+  let arrs=[];
+  if(Array.isArray(data)){
+    arrs=[data];
+  }else if(data&&typeof data==='object'){
+    for(const value of Object.values(data)){
+      if(Array.isArray(value)){
+        arrs.push(value);
+      }else if(typeof value==='string'){
+        try{
+          const parsed=JSON.parse(value);
+          if(Array.isArray(parsed))arrs.push(parsed);
+        }catch(e){
+          console.warn('Could not parse backup entry:',e);
+        }
+      }
+    }
+  }
+  const msgs=arrs.flat().filter(m=>m&&typeof m.text==='string'&&m.text.trim()).sort((a,b)=>(a.ts||0)-(b.ts||0));
+  if(!msgs.length){toast('No letters found in that backup');return}
+  const btn=document.getElementById('bk-btn');btn.disabled=true;btn.textContent='Importing…';let done=0;
+  try{for(const m of msgs){await CLOUD.send(MY_ID,{emoId:m.emoId||null,vesselId:m.vesselId||null,fontId:m.fontId||'caveat',text:m.text.slice(0,15000),ts:m.ts||Date.now(),read:!!m.read});done++}
+    toast('Imported '+done+' letter'+(done>1?'s':''))}
+  catch(e){console.error(e);toast('Import stopped after '+done+' letters')}
+  buildInbox();updateBadge();
+}
+async function importLegacy(){
+  const k='wl_msgs_'+LEGACY_ID,rest=JSON.parse(localStorage.getItem(k)||'[]'),total=rest.length,btn=document.getElementById('imp-btn');
+  if(!CLOUD||!total)return;btn.disabled=true;btn.textContent='Importing…';
+  try{
+    for(const m of rest.slice().reverse()){ // oldest first, so the order is kept
+      await CLOUD.send(MY_ID,{emoId:m.emoId||null,vesselId:m.vesselId||null,fontId:m.fontId||'caveat',text:m.text,ts:m.ts||Date.now(),read:!!m.read});
+      rest.pop();localStorage.setItem(k,JSON.stringify(rest)); // only removed after it is safely online
+    }
+    toast('Imported '+total+' letter'+(total>1?'s':''));
+  }catch(e){console.error(e);toast('Import stopped. Nothing was lost, try again.')}
+  renderImport();buildInbox();updateBadge();
+}
+function buildInbox(){renderImport();
+  const msgs=getMessages(MY_ID);
+  const list=document.getElementById('inbox-list');
+  document.getElementById('inbox-count').textContent=msgs.length===0?'No letters yet':msgs.length+' letter'+(msgs.length===1?'':'s');
+  if(!msgs.length){
+    list.innerHTML=`<div class="empty-state"><span class="empty-icon">📭</span><div style="font-family:'Fraunces',serif;font-size:1.1rem;margin-bottom:.3rem">Your inbox is empty</div><div style="font-size:.8rem">Share your link and wait for whispers...</div></div>`;
+    return;
+  }
+  list.innerHTML='';
+  msgs.forEach((m,i)=>{
+    const emo=EMOTIONS.find(e=>e.id===m.emoId)||EMOTIONS[0];
+    const vessel=VESSELS.find(v=>v.id===m.vesselId)||VESSELS[0];
+    const d=new Date(m.ts);
+    const timeStr=d.toLocaleDateString('en',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+    const item=document.createElement('div');
+    item.className='msg-item';
+    item.style.animationDelay=i*.05+'s';
+    item.innerHTML=`
+      <div class="msg-item-top">
+        <div class="msg-emo-dot" style="background:${emo.color}22;color:${emo.color}">${emo.glyph}</div>
+        <div>
+          <div class="msg-vessel-tag">${vessel.name} · ${emo.name}</div>
+          <div class="msg-time">${timeStr}</div>
+        </div>
+      </div>
+      <div class="msg-preview" style="${fontCss(m.fontId)}">${esc(m.text)}</div>
+      ${!m.read?'<div class="msg-new"></div>':''}
+    `;
+    item.onclick=()=>openLetterModal(m,i,emo,vessel);
+    list.appendChild(item);
+  });
+}
+
+function openLetterModal(m,i,emo,vessel){
+  markRead(MY_ID,i);
+  document.getElementById('modal-content').innerHTML=`
+    <div style="text-align:center;margin-bottom:1rem">
+      <span style="font-size:2.5rem;display:block;margin-bottom:.3rem">${emo.glyph}</span>
+      <div style="font-size:.7rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:${emo.color};margin-bottom:.3rem">${emo.name}</div>
+      <div style="font-size:.65rem;color:var(--muted)">sealed in a ${vessel.name}</div>
+    </div>
+    <div style="background:#faf8f5;border-radius:14px;padding:1.2rem;${fontCss(m.fontId)};color:var(--ink);line-height:1.8;min-height:80px;border-left:3px solid ${emo.color}">${esc(m.text).replace(/\n/g,'<br>')}</div>
+    <div style="text-align:center;margin-top:1rem;font-size:.7rem;color:var(--muted)">Anonymous · ${new Date(m.ts).toLocaleDateString()}</div>
+  `;
+  document.getElementById('letter-modal').classList.add('open');
+}
+function closeModal(){document.getElementById('letter-modal').classList.remove('open')}
+
+/* ─── SHARE ─── */
+function buildShareTab(){
+  const base=window.location.href.split('?')[0];
+  const url=base+'?to='+MY_ID;
+  document.getElementById('share-url-display').textContent=url;
+}
+function copyLink(){
+  const base=window.location.href.split('?')[0];
+  const url=base+'?to='+MY_ID;
+  navigator.clipboard.writeText(url).then(()=>{
+    const btn=document.getElementById('copy-btn');
+    btn.textContent='✅ Copied!';
+    setTimeout(()=>btn.textContent='📋 Copy link',2000);
+  }).catch(()=>{
+    const el=document.getElementById('share-url-display');
+    el.style.background='rgba(107,203,119,.2)';
+    setTimeout(()=>el.style.background='',1500);
+  });
+}
+
+/* ─── TAB SWITCHING ─── */
+function showTab(t){
+  document.getElementById('tab-compose').style.display=t==='compose'?'flex':'none';
+  document.getElementById('tab-inbox').style.display=t==='inbox'?'block':'none';
+  document.getElementById('tab-share').style.display=t==='share'?'flex':'none';
+  document.querySelectorAll('.nav-btn').forEach((b,i)=>b.classList.toggle('active',['compose','inbox','share'][i]===t));
+  if(t==='inbox')buildInbox();
+  if(t==='share')buildShareTab();
+}
+
+/* ─── WORD COUNT (limit: MAX_WORDS) ─── */
+function autoGrow(){const t=document.getElementById('msg-input');t.style.height='auto';t.style.height=Math.max(180,t.scrollHeight)+'px'}
+function updateCount(){
+  const t=document.getElementById('msg-input'),v=t.value,re=/\S+/g;let m,n=0;
+  while((m=re.exec(v))){n++;if(n>MAX_WORDS){t.value=v.slice(0,m.index).trimEnd();n=MAX_WORDS;break}}
+  const wc=document.getElementById('word-count');wc.textContent=n+' / '+MAX_WORDS+' words';wc.classList.toggle('warn',n>=MAX_WORDS*.9);
+  document.getElementById('char-fill').style.width=(n/MAX_WORDS*100)+'%';autoGrow();
+}
+document.getElementById('msg-input').addEventListener('input',updateCount);
+
+/* ─── PARTICLE EFFECTS ─── */
+function spawnBurst(color,count){
+  for(let i=0;i<count;i++){
+    const p=document.createElement('div');
+    const angle=Math.random()*Math.PI*2,dist=40+Math.random()*60;
+    const cx=window.innerWidth/2,cy=window.innerHeight/2;
+    p.style.cssText=`position:fixed;width:${4+Math.random()*4}px;height:${4+Math.random()*4}px;border-radius:50%;background:${color};left:${cx}px;top:${cy}px;pointer-events:none;z-index:999;animation:floatUp .8s ease-out forwards;opacity:.8;transform:translate(${Math.cos(angle)*dist}px,${Math.sin(angle)*dist-30}px)`;
+    document.body.appendChild(p);setTimeout(()=>p.remove(),900);
+  }
+}
+function spawnConfettiBurst(){
+  const colors=['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#ff6bd6','#ffa07a','#c084fc'];
+  for(let i=0;i<30;i++){
+    const p=document.createElement('div');
+    p.style.cssText=`position:fixed;width:${6+Math.random()*6}px;height:${6+Math.random()*6}px;border-radius:${Math.random()>0.5?'50%':'2px'};background:${colors[Math.floor(Math.random()*colors.length)]};left:${30+Math.random()*40}%;top:30%;pointer-events:none;z-index:999;animation:confetti ${1+Math.random()*.8}s ease-in forwards;animation-delay:${Math.random()*.4}s`;
+    document.body.appendChild(p);setTimeout(()=>p.remove(),2200);
+  }
+}
+function spawnStarBurst(color,count){
+  for(let i=0;i<count;i++){
+    const s=document.createElement('div');
+    const size=4+Math.random()*6;
+    s.style.cssText=`position:fixed;width:${size}px;height:${size}px;background:${color};border-radius:50%;left:${20+Math.random()*60}%;top:${20+Math.random()*60}%;pointer-events:none;z-index:999;animation:starSpin .8s ease-out forwards;animation-delay:${Math.random()*.5}s`;
+    document.body.appendChild(s);setTimeout(()=>s.remove(),1500);
+  }
+}
+
+/* ─── INIT ─── */
+buildEmos();
+buildShareTab();
+let firstSnap=true;
+function renderAcct(){const a=document.getElementById('acct');if(!CLOUD){a.innerHTML='';return}
+  if(CLOUD.anon){a.innerHTML='<div class="acct-card"><b>Open your inbox on any device</b><p>Right now your inbox is tied to this browser. Sign in with Google to reach it from every device. Your link stays the same.</p><button class="btn-ghost" id="acct-btn">Sign in with Google</button></div>';
+    document.getElementById('acct-btn').onclick=async()=>{try{await CLOUD.signIn();location.reload()}catch(e){console.error(e);toast('Sign-in failed: '+(e.code||e.message||'unknown error'))}}}
+  else{a.innerHTML='<div class="acct-card">Signed in as <b>'+esc(CLOUD.email)+'</b><button class="btn-ghost" id="acct-btn">Sign out</button></div>';
+    document.getElementById('acct-btn').onclick=async()=>{await CLOUD.signOut();location.reload()}}}
+window.addEventListener('wl-cloud-ready',e=>{
+  CLOUD=e.detail;if(CLOUD)MY_ID=CLOUD.uid;cloudReady=true;
+  const cn=document.getElementById('conn');cn.textContent=CLOUD?'● Connected':'Demo mode · not connected';cn.className='conn '+(CLOUD?'ok':'demo');
+  buildShareTab();applyVisitor();
+  const note=document.getElementById('share-note');
+  if(location.protocol==='file:')note.textContent='⚠️ You opened this page from your computer, so this link only works on this device. Upload the page to a host such as Netlify first, then share that address.';
+  else if(!CLOUD)note.textContent='Demo mode: letters are saved only in this browser. Add your Firebase config (see the comment at the top of the page) so letters reach you from any device.';
+  else{note.textContent='Letters sent through your link arrive here in real time.';renderAcct()}
+  if(CLOUD)CLOUD.listen(list=>{const had=INBOX.length;INBOX=list;if(!firstSnap&&list.length>had)toast('📬 A new letter just arrived');firstSnap=false;updateBadge();if(document.getElementById('tab-inbox').style.display==='block')buildInbox()});
+  else updateBadge();
+});
+
+// If visited via someone's link, show compose directly and update letter-to
+function applyVisitor(){if(URL_TARGET&&URL_TARGET!==MY_ID){
+  document.getElementById('main-nav').style.display='none';
+  document.getElementById('letter-to').textContent='To someone who wanted to hear from you,';
+  const hero=document.querySelector('.tagline');hero.textContent='write them something real. they won\'t know it\'s you.';
+}}
+
+// Modal close on backdrop
+document.getElementById('letter-modal').addEventListener('click',function(e){if(e.target===this)closeModal()});
+
+// Add CSS keyframes for new effects
+const style=document.createElement('style');
+style.textContent=`
+@keyframes popOpen{0%{transform:scale(2.4) rotate(0)}40%{transform:scale(2.8) rotate(8deg)}70%{transform:scale(2.2) rotate(-4deg)}100%{transform:scale(0) rotate(20deg);opacity:0}}
+@keyframes floatUp{from{opacity:.8}to{transform:translateY(-80px);opacity:0}}
+@keyframes confetti{from{transform:translateY(0) rotate(0);opacity:1}to{transform:translateY(300px) rotate(720deg);opacity:0}}
+@keyframes starSpin{0%{transform:scale(0) rotate(0);opacity:1}50%{transform:scale(1.5) rotate(180deg);opacity:.8}100%{transform:scale(0) rotate(360deg);opacity:0}}
+`;
+document.head.appendChild(style);
+</script>
+<script type="module">
+/* ═════════ BACKEND (Firebase) — fill in to make links work across devices ═════════
+ 1. console.firebase.google.com → create project → Add web app → copy its config below.
+ 2. Build → Authentication → Sign-in method → enable "Anonymous".
+ 3. Build → Firestore Database → create, then paste these Rules:
+    rules_version = '2';
+    service cloud.firestore { match /databases/{db}/documents {
+      match /inboxes/{uid}/letters/{id} {
+        allow create: if request.auth != null
+          && request.resource.data.keys().hasOnly(['emoId','vesselId','fontId','text','ts','read'])
+          && request.resource.data.text is string && request.resource.data.text.size() < 20000;
+        allow read, update: if request.auth != null && request.auth.uid == uid;
+      } } }
+ 4. Host this file (Netlify/Firebase Hosting) and share THAT address. Leave config empty = local demo mode. */
+const firebaseConfig={apiKey:'AIzaSyDuJzgPjZy-QUaJ1fShERo7JXLsY1rAbH4',authDomain:'whisperletter-d591b.firebaseapp.com',projectId:'whisperletter-d591b',appId:'1:809790740135:web:fc9a910dfeeb236c3ead82'};
+let cloud=null;
+if(firebaseConfig.apiKey){try{
+  const V='https://www.gstatic.com/firebasejs/10.12.2/';
+  const [A,B,C]=await Promise.all([import(V+'firebase-app.js'),import(V+'firebase-auth.js'),import(V+'firebase-firestore.js')]);
+  const {initializeApp}=A;
+  const {getAuth,signInAnonymously,onAuthStateChanged,GoogleAuthProvider,linkWithPopup,signInWithPopup,signInWithCredential,signOut}=B;
+  const {initializeFirestore,collection,addDoc,onSnapshot,query,orderBy,doc,updateDoc}=C;
+  const app=initializeApp(firebaseConfig),auth=getAuth(app),db=initializeFirestore(app,{experimentalForceLongPolling:true});
+  const user=await new Promise(res=>onAuthStateChanged(auth,u=>u?res(u):signInAnonymously(auth).catch(()=>res(null))));
+  if(user)cloud={uid:user.uid,anon:user.isAnonymous,email:user.email||'',
+    signIn:async()=>{const p=new GoogleAuthProvider();try{await linkWithPopup(auth.currentUser,p)}catch(e){if(e.code==='auth/credential-already-in-use'||e.code==='auth/email-already-in-use'){const c=GoogleAuthProvider.credentialFromError(e);if(c)await signInWithCredential(auth,c);else await signInWithPopup(auth,p)}else throw e}},
+    signOut:()=>signOut(auth),
+    send:(to,m)=>addDoc(collection(db,'inboxes',to,'letters'),{ts:Date.now(),...m}),
+    listen:cb=>onSnapshot(query(collection(db,'inboxes',user.uid,'letters'),orderBy('ts','desc')),s=>cb(s.docs.map(d=>({_id:d.id,...d.data()})))),
+    markRead:id=>updateDoc(doc(db,'inboxes',user.uid,'letters',id),{read:true})};
+}catch(err){console.error('Firebase failed, using demo mode',err)}}
+console.log('[WL] backend',cloud?'ready':'unavailable','after',Math.round(performance.now()),'ms');
+window.dispatchEvent(new CustomEvent('wl-cloud-ready',{detail:cloud}));
+</script>
+</body>
+</html>
